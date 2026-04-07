@@ -1,0 +1,134 @@
+﻿spring:
+  application:
+    name: smart-qa-server
+  profiles:
+    active: dev
+
+server:
+  port: 9091
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+
+
+---
+# 本地 dev：消息存 MySQL（chat_line），无需启动 Cassandra。若要用 Cassandra：另加 profile dev-cassandra，见 application-dev-cassandra.yml
+smartqa:
+  message-storage: mysql
+  attachment:
+    max-size-bytes: 10485760
+    max-per-message: 5
+    max-extracted-chars-per-file: 24000
+    max-total-extracted-chars: 80000
+    storage-dir: data/smartqa-uploads
+
+spring:
+  config:
+    activate:
+      on-profile: dev
+    import:
+      - optional:classpath:application-local.yml
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.cassandra.CassandraAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.cassandra.CassandraDataAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.cassandra.CassandraReactiveDataAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.cassandra.CassandraRepositoriesAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.cassandra.CassandraReactiveRepositoriesAutoConfiguration
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/smart_qa?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&useSSL=false
+    username: root
+    password: "123456"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    password: "123456"
+
+# api-key 不写在此：避免空环境变量覆盖 optional 导入的 application-local.yml
+# 模型与基址以官方为准：https://api-docs.deepseek.com/quick_start/pricing
+# deepseek-chat、deepseek-reasoner 均为 DeepSeek-V3.2（128K）；前者非思考，后者思考模式。
+deepseek:
+  base-url: https://api.deepseek.com
+  model: deepseek-chat
+  max-history: 20
+  web-search: true
+  system-prompt: "你是专业、可靠的中文助手。回答请紧扣用户问题；若信息不足可先简要说明再追问。"
+  # temperature: 0.7
+  # max-tokens: 4096
+
+app:
+  cors:
+    allowed-origins: http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:8081,http://localhost:9090,http://127.0.0.1:9090
+
+---
+smartqa:
+  message-storage: cassandra
+  attachment:
+    max-size-bytes: ${SMARTQA_ATTACH_MAX_BYTES:10485760}
+    max-per-message: ${SMARTQA_ATTACH_MAX_COUNT:5}
+    max-extracted-chars-per-file: ${SMARTQA_ATTACH_MAX_CHARS_FILE:24000}
+    max-total-extracted-chars: ${SMARTQA_ATTACH_MAX_CHARS_TOTAL:80000}
+    storage-dir: ${SMARTQA_ATTACH_STORAGE_DIR:data/smartqa-uploads}
+
+spring:
+  config:
+    activate:
+      on-profile: prod
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:3306/${MYSQL_DATABASE:smart_qa}?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&useSSL=false
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:root}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+  data:
+    cassandra:
+      contact-points: ${CASSANDRA_HOST:127.0.0.1}
+      port: ${CASSANDRA_PORT:9042}
+      local-datacenter: ${CASSANDRA_DC:dc1}
+      username: "${CASSANDRA_USER:cassandra}"
+      password: "${CASSANDRA_PASSWORD:123456}"
+      keyspace-name: ${CASSANDRA_KEYSPACE:smart_qa}
+      schema-action: none
+      request:
+        consistency: one
+
+deepseek:
+  base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+  api-key: ${DEEPSEEK_API_KEY:}
+  model: ${DEEPSEEK_MODEL:deepseek-chat}
+  max-history: 20
+  web-search: ${DEEPSEEK_WEB_SEARCH:true}
+  system-prompt: ${DEEPSEEK_SYSTEM_PROMPT:}
+
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:9090,http://127.0.0.1:9090,http://localhost:5173,http://127.0.0.1:5173}

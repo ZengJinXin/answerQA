@@ -1,0 +1,229 @@
+openapi: 3.0.3
+info:
+  title: 智能问答 API
+  description: |
+    Spring Boot 后端 REST 接口。统一响应 Result：code（0 成功）、message、data。
+    流式对话为 SSE（text/event-stream），事件名 token、reasoning（可选）、error（失败时）、done。
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:9091
+    description: 本地后端
+  - url: http://localhost/api
+    description: Nginx 反代（示例）
+tags:
+  - name: conversations
+    description: 会话与消息
+  - name: config
+    description: 运行时可公开的配置（不含密钥）
+paths:
+  /api/v1/public-config:
+    get:
+      tags: [config]
+      summary: 公开配置（模型、联网、附件策略等）
+      operationId: getPublicConfig
+      responses:
+        "200":
+          description: OK
+  /api/v1/conversations:
+    post:
+      tags: [conversations]
+      summary: 新建会话
+      operationId: createConversation
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+    get:
+      tags: [conversations]
+      summary: 会话列表
+      operationId: listConversations
+      responses:
+        "200":
+          description: OK
+  /api/v1/conversations/{id}:
+    patch:
+      tags: [conversations]
+      summary: 重命名会话
+      operationId: renameConversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  maxLength: 200
+      responses:
+        "200":
+          description: OK
+    delete:
+      tags: [conversations]
+      summary: 删除会话及全部消息
+      operationId: deleteConversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK（Result code=0）
+  /api/v1/conversations/{id}/messages:
+    get:
+      tags: [conversations]
+      summary: 消息历史
+      operationId: listMessages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+  /api/v1/conversations/{id}/attachments:
+    post:
+      tags: [conversations]
+      summary: 上传附件（.txt / .md / .pdf）
+      operationId: uploadAttachment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: OK（Result data 含附件 id，发消息时填入 attachmentIds）
+  /api/v1/conversations/{id}/regenerate:
+    post:
+      tags: [conversations]
+      summary: 非流式重新生成（删除最后一条助手消息后重答）
+      operationId: regenerateBlocking
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+  /api/v1/conversations/{id}/regenerate/stream:
+    post:
+      tags: [conversations]
+      summary: 流式重新生成 SSE
+      operationId: regenerateStream
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: text/event-stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+  /api/v1/conversations/{id}/chat:
+    post:
+      tags: [conversations]
+      summary: 非流式问答
+      operationId: chatBlocking
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRequest"
+      responses:
+        "200":
+          description: OK
+  /api/v1/conversations/{id}/chat/stream:
+    post:
+      tags: [conversations]
+      summary: 流式问答 SSE
+      operationId: chatStream
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRequest"
+      responses:
+        "200":
+          description: text/event-stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+components:
+  schemas:
+    ChatRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          maxLength: 32000
+        attachmentIds:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+    AttachmentVO:
+      type: object
+      properties:
+        id:
+          type: string
+        originalName:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time

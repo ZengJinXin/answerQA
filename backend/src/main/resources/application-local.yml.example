@@ -1,0 +1,10 @@
+# 复制本文件为 application-local.yml（该文件已在 .gitignore 中，不会提交）
+# 并填写你的 DeepSeek API Key。也可不设本文件，改用环境变量 DEEPSEEK_API_KEY。
+deepseek:
+  api-key: sk-你的密钥
+  # 可选：覆盖 application.yml 里的 system-prompt / model（官方：deepseek-chat、deepseek-reasoner，均为 V3.2）
+  # system-prompt: "自定义系统提示"
+  # model: deepseek-chat
+  # web-search: false
+  # temperature: 0.7
+  # max-tokens: 4096
